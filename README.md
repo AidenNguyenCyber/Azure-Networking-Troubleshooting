@@ -4,20 +4,20 @@
 
 Microsoft Software & Systems Academy (MSSA): Server and Cloud Administration | AZ-104 hands-on labs, December 2026
 
-## Project background
+## Project overview
 
 I configured Azure networks, routes, and security rules, then tested traffic between VMs and the applications they hosted. The exercises cover private connectivity and public web traffic. In the hub-and-spoke deployment, I deliberately disabled forwarding, traced the failure, and restored connectivity.
 
 I completed the **first three exercises** in separate Skillable environments and built the **hub-and-spoke** network in another lab. The addresses and resource names belong to their individual exercises.
 
-## Documentation
+## Detailed lab guides
 
-| Phase | What I configured and checked | Detailed record |
+| Chapter | Implementation and verification | Detailed guide |
 |---|---|---|
-| **01: Virtual networking** | Address planning, two VNets, ARM template reuse, NSG/ASG rules and DNS queries | [Lab 5](docs/Labs-05-07-Networking.md#lab-5) |
-| **02: Intersite connectivity** | VNet peering, Network Watcher, guest firewall behavior, TCP port validation and user-defined routes | [Lab 6](docs/Labs-05-07-Networking.md#lab-6) |
-| **03: Traffic management** | Public Load Balancer backend pool, Application Gateway health and URL path routing | [Lab 7](docs/Labs-05-07-Networking.md#lab-7) |
-| **04: Hub-and-spoke** | Hub and two spokes, Windows NVA, symmetric UDRs, packet capture and controlled forwarding-failure recovery | [Hub-and-spoke lab](docs/04-Hub-and-Spoke.md) |
+| **1. Build the networks** | Address plans, VNet and subnet creation, ARM template deployment, NSG/ASG rules, and DNS tests. | [Virtual networking and DNS (Lab 5)](docs/Labs-05-07-Networking.md#lab-5) |
+| **2. Connect the networks** | VNet peering, Network Watcher diagnostics, firewall settings, TCP checks, and custom routes. | [Intersite connectivity (Lab 6)](docs/Labs-05-07-Networking.md#lab-6) |
+| **3. Route traffic through a hub** | Windows NVA forwarding, spoke-to-spoke UDRs, packet captures, IIS tests, and a deliberate fault with recovery. | [Hub-and-spoke routing and troubleshooting](docs/04-Hub-and-Spoke.md) |
+| **4. Deliver web traffic** | Azure Load Balancer, Application Gateway backend health, and URL path-based routing. | [Network traffic management (Lab 7)](docs/Labs-05-07-Networking.md#lab-7) |
 
 ## Topology: Hub-and-spoke lab
 
@@ -31,7 +31,7 @@ flowchart LR
 
 The spokes are peered with the hub, not directly with one another. Routes on both sides send inter-spoke traffic through the NVA, which also needs forwarding configured at the Azure NIC and guest operating-system levels.
 
-## Test results
+## Verified results
 
 | Test | Result | Not verified by this test |
 |---|---|---|
@@ -46,7 +46,7 @@ The spokes are peered with the hub, not directly with one another. Routes on bot
 
 After deployment, I checked the resolved **template parameters and VNet configuration** to confirm that ARM had targeted the intended network. Network Watcher identified routing and security findings, and TCP tests checked specific service ports. For hub-and-spoke traffic, I traced the **next hop** and inspected forwarding at both the Azure NIC and Windows guest. These checks separated route selection from the appliance's ability to forward packets.
 
-## About the lab records
+## Training environments and evidence limits
 
 The chapters include my settings, commands, troubleshooting notes, and test results. **The original screenshots have not yet been uploaded here**, so their captions describe the captured results. Unfinished tests and missing cleanup confirmations are identified in the relevant sections.
 

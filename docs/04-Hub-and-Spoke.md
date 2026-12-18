@@ -1,6 +1,6 @@
 [Back to overview](../README.md)
 
-# 04: Hub-and-Spoke Networking and Troubleshooting
+# Hub-and-Spoke Networking and Troubleshooting
 
 ## Overview
 

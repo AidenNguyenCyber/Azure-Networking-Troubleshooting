@@ -1,6 +1,6 @@
 [Back to overview](../README.md)
 
-# Azure Networking: Labs 5, 6 and 7
+# Azure Networking: VNets, Connectivity, and Traffic Management (Labs 5–7)
 
 ## Project overview
 
