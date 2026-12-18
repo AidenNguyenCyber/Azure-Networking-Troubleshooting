@@ -29,7 +29,7 @@ flowchart TD
     H -.- N
 ```
 
-The diagram represents the logical transit path, not individual physical links. Peering is between VNets, not VMs. There is no direct spoke-to-spoke peering. Traffic between a spoke and the hub workload uses the direct hub peering rather than a custom transit route.
+The diagram follows the logical transit path through the NVA. Peering connects the hub VNet to each spoke VNet; there is no direct spoke-to-spoke peering. Traffic between a spoke and the hub workload uses the direct hub peering. Only traffic between the spokes uses the custom transit routes.
 
 | VNet | Address space | Subnet | Subnet prefix | VM | Private IP |
 |---|---|---|---|---|---|
@@ -63,7 +63,7 @@ Each VM was configured to use a NIC-associated network security group. I added t
 |---|---|---|---|---:|---|
 | `Allow-Lab-Networks` | `10.0.0.0/16`, `10.1.0.0/16`, `10.2.0.0/16` | Any / Any | Any | 100 | Allow |
 
-The default outbound rules were retained. No public inbound RDP or HTTP allow rule was needed; VM Run Command was used to execute PowerShell inside the guests. The public IPs provided explicit outbound connectivity for the private subnets. The broad private-network allow rule is a lab convenience, not a recommended production policy.
+The default outbound rules were retained. I used VM Run Command to execute PowerShell inside the guests, so the exercise did not need public inbound RDP or HTTP allow rules. The public IPs provided explicit outbound connectivity for the private subnets. The broad private-network allow rule simplified the lab; a production policy would need narrower traffic requirements.
 
 During deployment, the portal's review summary was inconsistent with the selected Basic NSG setting. I verified the actual NIC association after deployment and explicitly configured the final VM's NSG through the Advanced option instead of recreating the earlier VMs.
 
@@ -89,7 +89,7 @@ Before configuring the NVA and custom routes, I tested connectivity from `vm-spo
 | Spoke 2: `10.2.1.4` | Failure |
 
 
-**Finding:** Both spokes can be connected to the hub without gaining connectivity to each other. VNet peering is not transitive. Reaching the NVA itself is also different from using it to forward packets.
+**Finding:** Both hub connections worked, while Spoke 2 remained unreachable from Spoke 1. VNet peering is not transitive, and reaching the NVA itself did not establish that it could forward traffic between the spokes.
 
 ## 3. Configure the Windows NVA
 
@@ -123,7 +123,7 @@ I inspected the effective routes on both spoke NICs and the NVA. Both UDRs were 
 Next, I used Network Watcher to check the route decision from `10.1.1.4` to `10.2.1.4`.
 
 
-**Result:** Next hop type `VirtualAppliance`, address `10.0.2.4`. This confirms Azure's intended route selection; it does not by itself demonstrate packet delivery. The reverse UDR was verified through effective routes; the separate reverse Network Watcher diagnostic was skipped.
+**Result:** Next hop type `VirtualAppliance`, address `10.0.2.4`. Azure selected the intended route. Packet delivery was checked in the connectivity tests that followed. The reverse UDR was verified through effective routes; the separate reverse Network Watcher diagnostic was skipped.
 
 After applying the routes, the reverse spoke-to-spoke ping returned four responses out of four (2–7 ms). This was evidence of working round-trip connectivity.
 
@@ -149,7 +149,7 @@ $r.Content
 | HTTP response | `200 OK` |
 | Web page content | `Server: vm-spoke2` |
 
-**Finding:** The application was reachable over private addressing through the configured routing infrastructure. Ping alone would not have established that IIS was responding.
+**Finding:** The private route carried a successful TCP connection and an HTTP response identifying `vm-spoke2`. These checks established IIS connectivity as well as IP reachability.
 
 ## 6. Observe transit packets on the NVA
 
@@ -198,16 +198,18 @@ The NVA and hub remained reachable, but ping and TCP port 80 to Spoke 2 failed. 
 
 The application recovered without a change to the network topology, route tables, or NSGs. The route still pointed to the right next hop during the failure. Restoring Windows forwarding allowed the NVA to pass the traffic again.
 
-## Key takeaways
+## Routing and troubleshooting principles
 
-- **Connectivity is not routing:** Peering connects networks, but a transit architecture needs explicit routing and a functioning forwarding device.
-- **Routing must account for replies:** Symmetric spoke UDRs provide request and return paths through the same NVA.
-- **Route selection is not packet delivery:** Effective routes and Network Watcher establish the intended path; packet capture, ICMP, and HTTP establish actual behavior.
-- **Troubleshoot by layer:** Check route selection, appliance reachability, forwarding, security filtering, and the application listener independently.
+- **Transit routing:** Peering provides the network connections. Traffic between spokes also needs explicit routes and a functioning forwarding device.
+- **Return traffic:** Symmetric spoke UDRs provide request and return paths through the same NVA.
+- **Validation:** Effective routes and Network Watcher identify the intended path; packet capture, ICMP, and HTTP show how traffic actually behaves.
+- **Fault isolation:** Check route selection, appliance reachability, forwarding, security filtering, and the application listener independently.
 
 ## Scope and limitations
 
-This was a training environment using a single Windows NVA, not a production deployment. It does not implement high availability, production-grade traffic inspection, or narrowly scoped application security policies. The separate reverse Next Hop diagnostic was skipped; the reverse effective route and ping were verified. My record does not include checks of forwarding persistence after restart, Next Hop while the fault was active, or final resource deletion. Cleanup consists of saving required evidence and deleting only the dedicated lab resource group after checking its contents; shared Network Watcher resources should not be deleted.
+A single Windows NVA handled transit in this training environment. High availability, production traffic inspection, and narrowly scoped application security policies were outside the deployment's scope. The reverse effective route and ping were verified; the separate reverse Next Hop diagnostic was skipped. Forwarding persistence after restart, Next Hop while the fault was active, and final resource deletion were not recorded.
+
+For cleanup, save the required evidence, check the contents of the dedicated lab resource group, and delete that group. Shared Network Watcher resources should be retained.
 
 ## References
 

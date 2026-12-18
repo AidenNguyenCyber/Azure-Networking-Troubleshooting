@@ -4,9 +4,9 @@
 
 Microsoft Software & Systems Academy (MSSA): Server and Cloud Administration | AZ-104 hands-on labs, December 2026
 
-## Why I built this
+## Project background
 
-I used these labs to practice Azure network configuration and troubleshoot traffic between VMs. I created networks, added routes and security rules, and tested the application paths. In the hub-and-spoke exercise, I deliberately disabled forwarding, traced the failure, and restored connectivity.
+I configured Azure networks, routes, and security rules, then tested traffic between VMs and the applications they hosted. The exercises cover private connectivity and public web traffic. In the hub-and-spoke deployment, I deliberately disabled forwarding, traced the failure, and restored connectivity.
 
 I completed the **first three exercises** in separate Skillable environments and built the **hub-and-spoke** network in another lab. The addresses and resource names belong to their individual exercises.
 
@@ -33,7 +33,7 @@ The spokes are peered with the hub, not directly with one another. Routes on bot
 
 ## Test results
 
-| Test | Result | Checks outside this test |
+| Test | Result | Not verified by this test |
 |---|---|---|
 | Direct DNS query to the assigned server | The A record returned the configured private address | Public DNS delegation or public website availability |
 | VNet peering and TCP service test | Peering showed connected, and the chosen TCP port succeeded | That every port and direction is permitted |
@@ -42,9 +42,9 @@ The spokes are peered with the hub, not directly with one another. Routes on bot
 | Hub-and-spoke transit | NVA route checks, private IIS connectivity and packet observations were documented | Continuous production operation or long-term resilience |
 | Controlled forwarding fault | Spoke-to-spoke path failed when guest forwarding was disabled, then recovered when restored | That all possible routing faults were exercised |
 
-## Troubleshooting lessons
+## Troubleshooting approach
 
-I learned to check **template parameters after deployment** instead of assuming a successful ARM run targeted the intended VNet. Network Watcher and a specific TCP port test proved more than a generic ping or an NSG screen alone. In the hub-and-spoke lab, tracing the **next hop** and forwarding at both the Azure NIC and Windows guest helped distinguish route configuration from packet forwarding. The remaining test gaps are listed with each result.
+After deployment, I checked the resolved **template parameters and VNet configuration** to confirm that ARM had targeted the intended network. Network Watcher identified routing and security findings, and TCP tests checked specific service ports. For hub-and-spoke traffic, I traced the **next hop** and inspected forwarding at both the Azure NIC and Windows guest. These checks separated route selection from the appliance's ability to forward packets.
 
 ## About the lab records
 

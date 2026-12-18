@@ -63,7 +63,7 @@ In **Virtual networks → Create**, I used `CoreServicesVnet` and resource group
 
 The portal separates **Starting address** and **Size**. Entering `10.20.10.0/24` in a field that expects only a starting address is incorrect; the `/24` belongs in the size selector. Each subnet must also fit inside the parent VNet address space.
 
-After deployment, I opened **CoreServicesVnet → Settings → Subnets** to verify the names and address prefixes. This check is more informative than a generic deployment-success notification because it shows the specific configuration created.
+After deployment, I opened **CoreServicesVnet → Settings → Subnets** and checked the names and address prefixes against the design. This confirmed the configuration created by the deployment.
 
 
 *Evidence 1: The initial subnet list shows SharedServicesSubnet at 10.20.10.0/24 and DatabaseSubnet at 10.20.20.0/24. This image was captured before the template-targeting issue described below.*
@@ -92,7 +92,7 @@ The final Manufacturing deployment completed successfully:
 
 *Evidence 2: Deployment details show ManufacturingVnet, ManufacturingVnet/SensorSubnet1 and ManufacturingVnet/SensorSubnet2 with status OK. The capture shows successful resource deployment; the intended address prefixes are listed above.*
 
-The practical benefit of this approach is repeatability: a resource definition can be reviewed, adjusted and deployed again. The session also demonstrated its main operational risk. Reusing an existing resource name can update that resource, so reviewing the target name matters as much as validating the JSON. [ARM parameter documentation](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/parameters) explains how parameters supply deployment values.
+Reusing the template allowed me to review and adjust the resource definition before deploying the second network. It also introduced a risk: an existing resource name can cause an update to that resource. I needed to check the target name as well as the JSON structure. [ARM parameter documentation](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/parameters) explains how parameters supply deployment values.
 
 ### Task 3: Configure application and network security groups
 
@@ -127,7 +127,7 @@ NSGs evaluate lower priority numbers first. The custom outbound deny at priority
 
 *Evidence 3: The rule list shows AllowASG, source asg-web, TCP ports 80/443 and priority 100, together with DenyInternetOutbound at priority 4096. The Action column is outside the captured area; intended actions are documented in the table.*
 
-No VM interfaces were added to the ASG in this exercise, and no workload traffic test was captured. The evidence establishes rule configuration rather than demonstrated enforcement against live application traffic. See Microsoft's [NSG rule evaluation](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview) and [ASG documentation](https://learn.microsoft.com/en-us/azure/virtual-network/application-security-groups).
+No VM interfaces were added to the ASG in this exercise. The rule configuration was recorded, but no workload traffic test was captured to demonstrate enforcement. See Microsoft's [NSG rule evaluation](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview) and [ASG documentation](https://learn.microsoft.com/en-us/azure/virtual-network/application-security-groups).
 
 ### Task 4: Configure and test DNS
 
@@ -169,7 +169,7 @@ Address: 10.1.1.4
 
 Creating an Azure DNS zone does not automatically register a domain or change its public delegation. The result confirms that the Azure server answered for the lab record; it does not establish that public DNS resolvers would discover the zone. Domain ownership and registrar delegation were not verified.
 
-The record points to a private IP used by the exercise. A successful lookup therefore proves name resolution against that server, not public website availability or the existence of a responding host at that address. See [DNS zones and records](https://learn.microsoft.com/en-us/azure/dns/dns-zones-records) and [delegating a domain to Azure DNS](https://learn.microsoft.com/en-us/azure/dns/dns-delegate-domain-azure-dns).
+The record points to a private IP used by the exercise. The query verified name resolution against the Azure server; host reachability and public website availability would require separate tests. See [DNS zones and records](https://learn.microsoft.com/en-us/azure/dns/dns-zones-records) and [delegating a domain to Azure DNS](https://learn.microsoft.com/en-us/azure/dns/dns-delegate-domain-azure-dns).
 
 #### Private DNS: prescribed exercise
 
@@ -186,7 +186,7 @@ The portal workflow was **Private DNS zones → Create**, followed by **Virtual 
 
 The final private-zone name, link state, and DNS query result were not captured. These are the repeat-run instructions for that part of the lab. Microsoft describes the link's purpose in [Private DNS virtual network links](https://learn.microsoft.com/en-us/azure/dns/private-dns-virtual-network-links).
 
-### Troubleshooting and lessons learned
+### Troubleshooting
 
 #### Template reuse changed the wrong network
 
@@ -194,13 +194,13 @@ During editing, the deployment retained the CoreServices target name while incor
 
 Recovery focused on aligning the Manufacturing name, parent address space and subnet prefixes, then restoring the original CoreServices address space and subnets. A successful Manufacturing deployment was captured, but a separate final CoreServices subnet screenshot was not retained after the repair.
 
-The operational lesson is to inspect the resolved resource name and address relationships before submitting a reused template. A deployment-success message confirms that Azure accepted an operation; it does not prove the operation targeted the intended resource. ARM's incremental deployment mode can still update properties of an existing resource included in the template, as explained in [deployment modes](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/deployment-modes).
+Before submitting a reused template, check the resolved resource name and the relationship between the VNet and subnet prefixes. Azure can accept a deployment that targets the wrong existing resource. ARM's incremental mode can update properties of an existing resource included in the template, as explained in [deployment modes](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/deployment-modes).
 
 #### The inbound-rule form could not find the ASG
 
 The rule editor reported no available application security groups. The session returned to the ASG prerequisite before completing the rule. The final NSG screenshot shows `asg-web` as the source.
 
-There was no confirmed activity-log finding explaining the earlier absence. It should not be attributed to deletion or to the VNet update without evidence. When a dependent resource is unavailable, check its existence, subscription, region and deployment status before recreating other resources.
+The cause of the ASG's earlier absence remained unconfirmed; no activity-log finding was recorded to link it to deletion or the VNet update. When a dependent resource is missing from a selector, check its existence, subscription, region and deployment status before recreating other resources.
 
 #### The first DNS queries failed
 
@@ -235,7 +235,7 @@ An ASG identifies a group of interfaces that a rule can reference. An NSG contai
 
 #### 4. Why did a successful ARM deployment still require troubleshooting?
 
-The deployment could succeed while updating the wrong named resource. The useful checks were the target VNet name, parent CIDR and subnet prefixes. This experience showed why I need to validate the resulting resource configuration as well as deployment status.
+The deployment could succeed while updating the wrong named resource. I checked the target VNet name, parent CIDR and subnet prefixes to determine what Azure had created. Deployment status and the resulting resource configuration both needed review.
 
 #### 5. What did the successful nslookup prove?
 
@@ -322,9 +322,9 @@ The diagnostic output contained several separate findings:
 | Destination port check | **Reachable** | This individual check did not override the overall failed connectivity result. |
 
 
-*Screenshot 1: Baseline from CoreServicesVM to ManufacturingVM before peering. Read the individual diagnostic rows alongside the overall connectivity result.*
+*Screenshot 1: Baseline from CoreServicesVM to ManufacturingVM before peering, including the overall connection result and individual diagnostic findings.*
 
-This was a useful troubleshooting lesson: a green status on one row does not mean the complete network path works. In particular, **Next hop: Success** described the diagnostic operation; the returned next-hop type was still `None`. The screenshot also reported an NSG issue, so I did not attribute every failed check to a single cause. Microsoft's [Connection troubleshoot overview](https://learn.microsoft.com/en-us/azure/network-watcher/connection-troubleshoot-overview) explains the tool's combined connectivity, routing, and security diagnostics.
+The individual diagnostics needed to be read together. **Next hop: Success** described completion of the diagnostic operation, while the returned next-hop type was `None`. The screenshot also reported an NSG issue, leaving both routing and security findings to investigate. Microsoft's [Connection troubleshoot overview](https://learn.microsoft.com/en-us/azure/network-watcher/connection-troubleshoot-overview) explains how the tool combines those checks.
 
 ### Task 4: Configure virtual network peerings between virtual networks
 
@@ -342,7 +342,7 @@ The lab enabled access to the remote virtual network and receipt of forwarded tr
 
 Peering creates private connectivity between the VNets over Microsoft's network while preserving their separate address spaces and resource boundaries. It does not merge their subnets or remove NSG and guest firewall controls. For the application to work, both the network path and the endpoint's access rules must allow the connection.
 
-The forwarded-traffic option deserves separate attention. Allowing forwarded traffic permits that class of traffic across a peering, but it does not deploy a router, configure an appliance, or automatically create transit connectivity through a third VNet. Those require additional design and configuration, as the [peering configuration guidance](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-manage-peering) explains.
+The forwarded-traffic option permits that traffic across a peering. Transit through a third VNet still requires a router or appliance and the corresponding routes and forwarding settings. The peering option does not create those resources, as the [peering configuration guidance](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-manage-peering) explains.
 
 ### Task 5: Use Azure PowerShell to test the connection between virtual machines
 
@@ -396,7 +396,7 @@ The configuration sequence was **CoreServicesVnet → Subnets**, followed by **R
 
 *Screenshot 4: The retained association page lists `perimeter`, `10.0.1.0/24`, and `CoreServicesVnet`.*
 
-The intended instruction is: traffic originating from the associated perimeter subnet and matching `10.0.0.0/16` should use `10.0.1.7` as the virtual-appliance next hop, subject to normal route selection. Associating this table with `perimeter` does not place it on every traffic path between the two VNets.
+The route directs matching traffic from the associated perimeter subnet toward `10.0.1.7` as the virtual-appliance next hop, subject to normal route selection. Its destination prefix is `10.0.0.0/16`. The association applies to `perimeter`; it does not place this route table on every path between the two VNets.
 
 **The appliance at `10.0.1.7` was not deployed in this lab.** The screenshot verifies the subnet association; it does not display the route entry or prove packet forwarding through an appliance. A functioning deployment would also require an appliance at the next-hop address, appropriate forwarding and security configuration, and a viable return path. Pointing traffic at an absent next hop does not create a working firewall service.
 
@@ -412,13 +412,13 @@ These are the exercise's prescribed settings, not a production firewall design. 
 | Route table associated | Perimeter subnet association is visible in the retained screenshot. |
 | Appliance forwarding | Outside the implemented lab scope; no NVA or forwarding test was completed. |
 
-### Troubleshooting and lessons learned
+### Troubleshooting
 
 **Enter address and prefix fields separately.** During network creation, I had to distinguish the VNet's `/16` address space from the subnet's `/24` range. In the portal form, the Starting address field takes `10.0.0.0`, while the Size field specifies `/24`. Entering the full CIDR string in a field expecting only an IP address causes a validation problem.
 
 **Check the selected VM before running a command.** The firewall change belonged on CoreServicesVM, while the connectivity command belonged on ManufacturingVM. Running the test from the wrong machine would answer a different question and could produce misleading evidence.
 
-**Keep configuration status and traffic validation separate.** A Connected peering is necessary evidence of the network relationship, but the TCP test establishes that a specific service port is reachable. Likewise, a route table association confirms configuration without proving that an absent appliance can forward packets.
+**Test the required traffic after configuration.** Connected peering establishes the network relationship. A TCP test then checks the specific service port. Route table association also needs a separate forwarding test once the appliance is deployed.
 
 **Use a failure to narrow the investigation.** The baseline identified both routing and NSG observations. In a production incident, I would retain the source, destination, protocol, port, and timestamps, inspect the applicable routes and security rules, then repeat the same test after each relevant change.
 
@@ -442,7 +442,7 @@ An NSG evaluates whether traffic is allowed or denied. A route determines where 
 
 #### 5. Did this lab deploy a firewall between Manufacturing and Core Services?
 
-No. It prepared a perimeter subnet and a route table referring to a future virtual appliance. I would describe this as routing configuration, with the table association captured, and explain that appliance deployment and forwarding validation remained outside the exercise.
+No. I prepared a perimeter subnet and a route table referring to a future virtual appliance. The subnet association was recorded, but appliance deployment and forwarding validation remained outside this exercise.
 
 ### References
 
@@ -466,7 +466,7 @@ The implementation follows the Microsoft AZ-104 **Implement Intersite Connectivi
 
 I deployed the supplied infrastructure template, configured a public Azure Load Balancer, and implemented URL path routing through Azure Application Gateway. The gateway returned the image endpoint from VM1 and the video endpoint from VM2. Its health report showed successful HTTP responses from both servers.
 
-The Load Balancer had two registered, running backend VMs, and its public endpoint returned the page from VM0. Repeated browser tests did not produce a response from VM1. I recorded that as an incomplete verification rather than assuming that pool membership proved successful traffic distribution.
+The Load Balancer had two registered, running backend VMs, and its public endpoint returned the page from VM0. Repeated browser tests did not produce a response from VM1, leaving traffic distribution to that backend unverified.
 
 I used the two services to compare TCP load balancing with HTTP path routing, then checked which backend answered each request.
 
@@ -521,9 +521,9 @@ I created a Standard, regional, public Load Balancer named `az104-lb`. Its front
 | Health probe | `az104-hp`, TCP port `80`, 5-second interval | Check whether the backend port accepts connections |
 | Session persistence | None | Use the default connection distribution behavior |
 
-The frontend IP was the service's destination address. It was useful even with a single Load Balancer because clients needed one entry point rather than a list of VM addresses. The backend pool identified the servers; the rule tied the frontend, port, pool, and probe together. Microsoft's [Load Balancer components](https://learn.microsoft.com/en-us/azure/load-balancer/components) describes those relationships.
+The frontend IP provided one service address for clients. The backend pool identified the servers, and the rule tied the frontend, port, pool, and probe together. Microsoft's [Load Balancer components](https://learn.microsoft.com/en-us/azure/load-balancer/components) describes those relationships.
 
-The frontend IP identifies the service's destination. For a public Load Balancer, Azure maps the frontend IP and port to the selected backend's private IP and port, and maps the response back. NAT describes that address translation; the frontend IP is the address used in it. This lab used the Load Balancer's configuration and did not deploy a separate Azure NAT Gateway resource.
+For a public Load Balancer, Azure maps the frontend IP and port to the selected backend's private IP and port, then maps the response back. NAT describes this address translation. The exercise used the Load Balancer's configuration; a separate Azure NAT Gateway was not deployed.
 
 The TCP probe and the VM power state answer different questions. A VM marked **Running** may still have an unavailable web service. A successful TCP probe checks the listener on the configured port; it does not verify that every application page returns the correct content. See [Load Balancer health probes](https://learn.microsoft.com/en-us/azure/load-balancer/load-balancer-custom-probe-overview).
 
@@ -581,7 +581,7 @@ Under the routing rule's **Backend targets** section, I added the two path targe
 | `/image/*` | `images` | `az104-imagebe` |
 | `/video/*` | `videos` | `az104-videobe` |
 
-The gateway selected a pool from the URL path. It did not inspect an image file and infer that it belonged on VM1. A request had to match the configured path pattern. Multiple requests from one page or user session could therefore reach different pools according to their paths. This behavior follows the gateway's [request routing rule configuration](https://learn.microsoft.com/en-us/azure/application-gateway/configuration-request-routing-rules).
+The gateway selected a pool by matching the request's URL path to a configured pattern. File content did not determine the destination. Requests from one page or user session could reach different pools according to their paths. This behavior follows the gateway's [request routing rule configuration](https://learn.microsoft.com/en-us/azure/application-gateway/configuration-request-routing-rules).
 
 For example, a page can request a logo and a video separately. These are HTTP requests, not automatically separate user sessions. Path routing also differs from session affinity, which concerns keeping a user's requests on a selected backend. Affinity was not tested here. See [how Application Gateway handles requests](https://learn.microsoft.com/en-us/azure/application-gateway/how-application-gateway-works).
 
@@ -592,7 +592,7 @@ During provisioning, the gateway showed Updating, a Stopped warning, and an empt
 
 *All four entries are Healthy on HTTP port 80, and each reports a received 200 status code.*
 
-There were **two distinct servers**, not four. VM1 appeared in the default and image pools; VM2 appeared in the default and video pools. The screenshot demonstrated healthy probe responses for those backend entries at the time of capture. It did not measure website performance or prove every application function. Microsoft describes the report's scope in [Application Gateway backend health](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-backend-health).
+The four entries represented **two distinct servers**: VM1 appeared in the default and image pools, and VM2 appeared in the default and video pools. The screenshot recorded healthy probe responses for those entries. Website performance and other application functions were outside this check. Microsoft describes the report's scope in [Application Gateway backend health](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-backend-health).
 
 #### Evidence: image and video routing
 
@@ -609,11 +609,11 @@ http://<application-gateway-public-ip>/video/
 
 *The `/video/` request returned `Video from: az104-06-vm2`.*
 
-These checks combined the requested path and the responding server in the same evidence. They verified HTTP routing to the intended backends. The pages were lab responses; this did not demonstrate actual video streaming, content delivery performance, or application session behavior.
+Each response identified the server reached by the requested path, verifying HTTP routing to the intended backend. These were simple lab pages. The checks did not cover video streaming, content delivery performance, or application session behavior.
 
 ### Troubleshooting record
 
-| Observation | Action and result | Lesson |
+| Observation | Action and result | Check for a future run |
 |---|---|---|
 | Load Balancer website failed to load with HTTPS | Retested with explicit `http://`; VM0 responded | Match the request protocol and port to the configured service before changing infrastructure. |
 | Repeated requests returned only VM0 | Confirmed both pool members were running; VM1 distribution remained unverified | Pool membership, probe health, and successful client traffic are separate checks. |
@@ -649,7 +649,7 @@ Clients still need an address to contact. The frontend provides that service add
 
 #### 3. Does a running VM mean it is a healthy backend?
 
-No. Running describes the VM's power state. Its service might be stopped, its port might be blocked, or the probe might fail. I verified the VM state and pool membership for the Load Balancer, but only captured HTTP health results for Application Gateway. I would not combine those observations into a broader claim.
+No. Running describes the VM's power state. Its service might be stopped, its port might be blocked, or the probe might fail. I verified VM state and pool membership for the Load Balancer. The captured HTTP health results belonged to Application Gateway and did not establish Load Balancer probe health.
 
 #### 4. Why did refreshing the browser not prove that load balancing was broken?
 
