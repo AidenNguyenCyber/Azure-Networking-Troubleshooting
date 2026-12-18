@@ -1,14 +1,14 @@
 [Back to overview](../README.md)
 
-# 04 — Hub-and-Spoke Networking and Troubleshooting
+# 04: Hub-and-Spoke Networking and Troubleshooting
 
 ## Overview
 
 I implemented a hub-and-spoke network in Azure to simulate centralized connectivity between two isolated branch networks. The hub contains a dedicated Windows Server network virtual appliance (NVA) and a separate workload server. The spokes communicate through the NVA instead of being directly peered.
 
-The objective was to demonstrate not only that the infrastructure could be deployed, but that routing decisions, packet forwarding, network security, and application connectivity could be independently verified. I also introduced a controlled forwarding failure, diagnosed the fault, and restored service.
+I checked the routes, forwarding settings, security rules, and application response separately. I then disabled forwarding on the NVA, traced the resulting failure, and restored service.
 
-**Environment:** Microsoft Software and Systems Academy (MSSA), AZ-104 training, December 2026. This implementation is based on an instructor-provided lab scenario; the configuration and validation evidence below describe my implementation.
+**Environment:** Microsoft Software and Systems Academy (MSSA), AZ-104 training, December 2026. I followed an instructor-provided scenario and recorded the configuration and test results below. The original screenshots are not yet uploaded to this repository; the text records the results they showed.
 
 ## Architecture
 
@@ -55,9 +55,6 @@ I used `Standard_B2als_v2` as an alternative because the suggested `Standard_B2s
 I created the three VNets and four subnets, then established bidirectional peering between the hub and each spoke. Virtual network access and forwarded traffic were enabled on both ends of each peering; gateway transit was not required.
 
 
-> **Original lab evidence:** Hub-to-spoke peerings showing Connected and Fully Synchronized. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
 **Result:** Both hub peering connections were connected and fully synchronized.
 
 Each VM was configured to use a NIC-associated network security group. I added the same inbound rule to permit traffic from the three lab networks:
@@ -87,12 +84,9 @@ Before configuring the NVA and custom routes, I tested connectivity from `vm-spo
 
 | Destination | Observed result |
 |---|---|
-| Hub workload — `10.0.1.4` | Success |
-| NVA — `10.0.2.4` | Success |
-| Spoke 2 — `10.2.1.4` | Failure |
-
-
-> **Original lab evidence:** Baseline connectivity before transit routing. The corresponding screenshot has not yet been added to this GitHub repository.
+| Hub workload: `10.0.1.4` | Success |
+| NVA: `10.0.2.4` | Success |
+| Spoke 2: `10.2.1.4` | Failure |
 
 
 **Finding:** Both spokes can be connected to the hub without gaining connectivity to each other. VNet peering is not transitive. Reaching the NVA itself is also different from using it to forward packets.
@@ -109,9 +103,6 @@ Set-NetIPInterface -InterfaceIndex $nic.InterfaceIndex -AddressFamily IPv4 -Forw
 Get-NetIPInterface -InterfaceIndex $nic.InterfaceIndex -AddressFamily IPv4 |
     Select-Object InterfaceIndex, InterfaceAlias, Forwarding
 ```
-
-
-> **Original lab evidence:** Windows forwarding changes from Disabled to Enabled. The corresponding screenshot has not yet been added to this GitHub repository.
 
 
 **Result:** Windows interface index 6 (`Ethernet`) changed from Disabled to Enabled. This was a native Windows forwarding configuration, not an RRAS or NAT deployment.
@@ -132,9 +123,6 @@ I inspected the effective routes on both spoke NICs and the NVA. Both UDRs were 
 Next, I used Network Watcher to check the route decision from `10.1.1.4` to `10.2.1.4`.
 
 
-> **Original lab evidence:** Network Watcher identifies the virtual appliance as next hop. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
 **Result:** Next hop type `VirtualAppliance`, address `10.0.2.4`. This confirms Azure's intended route selection; it does not by itself demonstrate packet delivery. The reverse UDR was verified through effective routes; the separate reverse Network Watcher diagnostic was skipped.
 
 After applying the routes, the reverse spoke-to-spoke ping returned four responses out of four (2–7 ms). This was evidence of working round-trip connectivity.
@@ -151,9 +139,6 @@ $r = Invoke-WebRequest 'http://10.2.1.4/index.html' -UseBasicParsing -TimeoutSec
 $r.StatusCode
 $r.Content
 ```
-
-
-> **Original lab evidence:** Successful TCP and HTTP connectivity from Spoke 1 to Spoke 2. The corresponding screenshot has not yet been added to this GitHub repository.
 
 
 | Validation | Observed result |
@@ -189,9 +174,6 @@ pktmon filter remove
 ```
 
 
-> **Original lab evidence:** Captured ICMP echo requests and replies on the NVA. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
 The output showed ICMP echo requests from `10.1.1.4` to `10.2.1.4` and echo replies in the reverse direction. The captured IP addresses remained unchanged, consistent with forwarding without NAT. Repeated records can reflect the same packet being observed at multiple network-stack components.
 
 ## 7. Troubleshoot a controlled forwarding failure
@@ -201,17 +183,11 @@ The output showed ICMP echo requests from `10.1.1.4` to `10.2.1.4` and echo repl
 I intentionally disabled only guest IPv4 forwarding on the NVA, leaving the Azure NIC forwarding setting, peering, NSGs, and route tables unchanged. I then checked reachability and the application port from Spoke 1.
 
 
-> **Original lab evidence:** Controlled fault: hub and NVA reachable, spoke transit fails. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
 The NVA and hub remained reachable, but ping and TCP port 80 to Spoke 2 failed. The route configuration was not changed. The failure isolated the guest forwarding layer rather than the basic reachability of the NVA.
 
 **Root cause:** Windows IP forwarding was disabled on the NVA.
 
 **Resolution:** I reenabled forwarding on the Windows interface and repeated the ping, TCP, and HTTP tests.
-
-
-> **Original lab evidence:** Connectivity restored after re-enabling forwarding. The corresponding screenshot has not yet been added to this GitHub repository.
 
 
 | Test | Fault active | After repair |
@@ -220,7 +196,7 @@ The NVA and hub remained reachable, but ping and TCP port 80 to Spoke 2 failed. 
 | Spoke 2 TCP 80 reachability | False | True |
 | HTTP response | Not available (TCP failed) | 200 OK |
 
-The application recovered without a change to the network topology, route tables, or NSGs. The controlled failure and recovery demonstrated the distinction between a correct routing decision and a functioning forwarding device.
+The application recovered without a change to the network topology, route tables, or NSGs. The route still pointed to the right next hop during the failure. Restoring Windows forwarding allowed the NVA to pass the traffic again.
 
 ## Key takeaways
 
@@ -231,12 +207,12 @@ The application recovered without a change to the network topology, route tables
 
 ## Scope and limitations
 
-This was a training environment using a single Windows NVA, not a production deployment. It does not implement high availability, production-grade traffic inspection, or narrowly scoped application security policies. The separate reverse Next Hop diagnostic was skipped; the reverse effective route and ping were verified. The available screenshots do not independently establish every requested checkpoint, including forwarding persistence after restart, the fault-state Next Hop diagnostic, and final resource deletion. Cleanup consists of saving required evidence and deleting only the dedicated lab resource group after checking its contents; shared Network Watcher resources should not be deleted.
+This was a training environment using a single Windows NVA, not a production deployment. It does not implement high availability, production-grade traffic inspection, or narrowly scoped application security policies. The separate reverse Next Hop diagnostic was skipped; the reverse effective route and ping were verified. My record does not include checks of forwarding persistence after restart, Next Hop while the fault was active, or final resource deletion. Cleanup consists of saving required evidence and deleting only the dedicated lab resource group after checking its contents; shared Network Watcher resources should not be deleted.
 
 ## References
 
-- [Microsoft Learn — Virtual network peering](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview)
-- [Microsoft Learn — Route network traffic with a route table](https://learn.microsoft.com/en-us/azure/virtual-network/tutorial-create-route-table)
-- [Microsoft Learn — Set-NetIPInterface](https://learn.microsoft.com/en-us/powershell/module/nettcpip/set-netipinterface)
-- [Microsoft Learn — Diagnose VM routing with Network Watcher](https://learn.microsoft.com/en-us/azure/network-watcher/diagnose-vm-network-routing-problem)
-- [Microsoft Learn — Pktmon](https://learn.microsoft.com/en-us/windows-server/networking/technologies/pktmon/pktmon)
+- [Microsoft Learn: Virtual network peering](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview)
+- [Microsoft Learn: Route network traffic with a route table](https://learn.microsoft.com/en-us/azure/virtual-network/tutorial-create-route-table)
+- [Microsoft Learn: Set-NetIPInterface](https://learn.microsoft.com/en-us/powershell/module/nettcpip/set-netipinterface)
+- [Microsoft Learn: Diagnose VM routing with Network Watcher](https://learn.microsoft.com/en-us/azure/network-watcher/diagnose-vm-network-routing-problem)
+- [Microsoft Learn: Pktmon](https://learn.microsoft.com/en-us/windows-server/networking/technologies/pktmon/pktmon)

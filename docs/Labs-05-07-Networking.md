@@ -1,10 +1,10 @@
 [Back to overview](../README.md)
 
-# Azure Networking — Labs 5, 6 and 7
+# Azure Networking: Labs 5, 6 and 7
 
 ## Project overview
 
-This document combines three Azure networking labs completed during MSSA training. Together, they cover network foundations, private connectivity, and web traffic management. Each section preserves the implementation details, configuration values, commands, screenshots, troubleshooting, and interview review questions from the original write-ups.
+I completed these three Azure networking labs during MSSA training. They cover network foundations, private connectivity, and web traffic management. Each section includes the settings I used, commands, test results, troubleshooting notes, and interview questions.
 
 The business scenario is a company organizing its core IT and manufacturing systems, connecting selected services, and directing public web requests to the appropriate servers. The exercises ran in separate Skillable environments; the reused resource names do not represent one continuously running deployment.
 
@@ -14,17 +14,17 @@ The business scenario is a company organizing its core IT and manufacturing syst
 | [Intersite Connectivity](#lab-6) | 6 | 05 | `az104-rg5` | Network diagnostics, peering, TCP validation, and routing |
 | [Network Traffic Management](#lab-7) | 7 | 06 | `az104-rg6` | Load Balancer, Application Gateway, and URL path routing |
 
-The document includes four original screenshots per lab and five interview questions with answers per lab. Captions distinguish recorded configurations from tested behavior. Public IP addresses shown in the evidence are historical training endpoints.
+My original notes reference four screenshots per lab. **Those images are not yet uploaded here; their captions describe the captured results.** Each lab also has five interview questions with answers. Public IPs in the notes are historical training addresses.
 
-The exercises were based on [Microsoft's AZ-104 lab material](https://github.com/MicrosoftLearning/AZ-104-MicrosoftAzureAdministrator), adapted for Skillable Cloud Slice. The implementation screenshots are from December 1 and December 3, 2026. Original ARM JSON files were not supplied with the screenshot evidence; their filenames and relevant settings are documented in the appropriate sections.
+The exercises were based on [Microsoft's AZ-104 lab material](https://github.com/MicrosoftLearning/AZ-104-MicrosoftAzureAdministrator), adapted for Skillable Cloud Slice. The implementation screenshots are from December 1 and December 3, 2026. The original ARM JSON files are not included here; their filenames and relevant settings are listed in each lab.
 
 ---
 
 <a id="lab-5"></a>
 
-## Lab 5 — Virtual Networking, Security and DNS
+## Lab 5: Virtual Networking, Security and DNS
 
-**Training reference:** Skillable activity 5, *Implement Virtual Networking* — Microsoft AZ-104 Lab 04.  
+**Training reference:** Skillable activity 5, *Implement Virtual Networking*: Microsoft AZ-104 Lab 04.  
 **Environment:** Azure training subscription, resource group `az104-rg4`.  
 **Evidence:** Four screenshots from the implementation session.
 
@@ -32,7 +32,7 @@ The exercises were based on [Microsoft's AZ-104 lab material](https://github.com
 
 A growing organization needs separate networks for core business services and manufacturing systems. Core services need space for shared infrastructure and databases. Manufacturing needs separate segments for sensor-related workloads. Administrators also need a consistent way to describe permitted network traffic and locate services by name.
 
-This phase establishes that network foundation. I created the first virtual network through the Azure portal, reused its exported ARM configuration to deploy the second network, configured NSG rules using an application security group, and tested a public DNS record against an Azure authoritative name server. The lab also prescribed a private DNS exercise, documented separately below because its completion was not captured.
+This phase establishes that network foundation. I created the first virtual network through the Azure portal, reused its exported ARM configuration to deploy the second network, configured NSG rules using an application security group, and tested a public DNS record against an Azure authoritative name server. The private DNS section retains the follow-up instructions; I do not have a captured completion result for that part.
 
 These networks are a training design. The subnet names describe where future workloads could be placed; this phase did not deploy application servers, database servers or manufacturing sensors. Later phases demonstrate connectivity and traffic management in separate lab environments.
 
@@ -51,7 +51,7 @@ A `/16` reserves a larger address block for the VNet; each `/24` allocates a sma
 
 The design separates address allocation from security. Subnets organize resources and provide a place to associate routing or security settings, but creating separate subnets does not itself prohibit communication. Network security rules determine which flows are allowed. See [Azure virtual networking](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-overview) and [Azure networking address-space guidance](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq).
 
-### Task 1 — Create the Core Services network in the portal
+### Task 1: Create the Core Services network in the portal
 
 In **Virtual networks → Create**, I used `CoreServicesVnet` and resource group `az104-rg4`. The lab specified East US. On the address configuration page, I replaced the suggested address space with `10.20.0.0/16` and removed the automatically supplied default subnet before adding the two named subnets.
 
@@ -66,14 +66,11 @@ The portal separates **Starting address** and **Size**. Entering `10.20.10.0/24`
 After deployment, I opened **CoreServicesVnet → Settings → Subnets** to verify the names and address prefixes. This check is more informative than a generic deployment-success notification because it shows the specific configuration created.
 
 
-> **Original lab evidence:** Initial Core Services subnet configuration. The corresponding screenshot has not yet been added to this GitHub repository.
+*Evidence 1: The initial subnet list shows SharedServicesSubnet at 10.20.10.0/24 and DatabaseSubnet at 10.20.20.0/24. This image was captured before the template-targeting issue described below.*
 
+The next operation was **Automation → Export template**. The exported `template.json` described the resources, and `parameters.json` supplied deployment values. I used those exports during the exercise; the original JSON files are not included in this repository.
 
-*Evidence 1 — The initial subnet list shows SharedServicesSubnet at 10.20.10.0/24 and DatabaseSubnet at 10.20.20.0/24. This image was captured before the template-targeting issue described below.*
-
-The next operation was **Automation → Export template**. The exported `template.json` described the resources, and `parameters.json` supplied deployment values. These exports were used during the exercise, but the original JSON files were not supplied with the screenshot evidence for this documentation package.
-
-### Task 2 — Deploy Manufacturing with an ARM template
+### Task 2: Deploy Manufacturing with an ARM template
 
 Instead of recreating the second network through the portal, the lab reused the exported network configuration. The required substitutions were:
 
@@ -93,14 +90,11 @@ An ARM parameter's identifier and its value serve different purposes. An identif
 The final Manufacturing deployment completed successfully:
 
 
-> **Original lab evidence:** Successful Manufacturing VNet and subnet deployment. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
-*Evidence 2 — Deployment details show ManufacturingVnet, ManufacturingVnet/SensorSubnet1 and ManufacturingVnet/SensorSubnet2 with status OK. The screenshot proves successful resource deployment; the address prefixes come from the intended configuration above.*
+*Evidence 2: Deployment details show ManufacturingVnet, ManufacturingVnet/SensorSubnet1 and ManufacturingVnet/SensorSubnet2 with status OK. The capture shows successful resource deployment; the intended address prefixes are listed above.*
 
 The practical benefit of this approach is repeatability: a resource definition can be reviewed, adjusted and deployed again. The session also demonstrated its main operational risk. Reusing an existing resource name can update that resource, so reviewing the target name matters as much as validating the JSON. [ARM parameter documentation](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/parameters) explains how parameters supply deployment values.
 
-### Task 3 — Configure application and network security groups
+### Task 3: Configure application and network security groups
 
 #### Create the ASG and associate the NSG
 
@@ -131,14 +125,11 @@ For the inbound rule, `asg-web` is the **source**. The rule permits matching TCP
 NSGs evaluate lower priority numbers first. The custom outbound deny at priority `4096` is evaluated before the default `AllowInternetOutBound` rule at `65001`. The custom inbound allow also coexists with Azure's default rules; adding it does not produce an “only ports 80 and 443 are allowed” policy for every possible source.
 
 
-> **Original lab evidence:** NSG inbound and outbound rule configuration. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
-*Evidence 3 — The rule list shows AllowASG, source asg-web, TCP ports 80/443 and priority 100, together with DenyInternetOutbound at priority 4096. The Action column is outside the captured area; intended actions are documented in the table.*
+*Evidence 3: The rule list shows AllowASG, source asg-web, TCP ports 80/443 and priority 100, together with DenyInternetOutbound at priority 4096. The Action column is outside the captured area; intended actions are documented in the table.*
 
 No VM interfaces were added to the ASG in this exercise, and no workload traffic test was captured. The evidence establishes rule configuration rather than demonstrated enforcement against live application traffic. See Microsoft's [NSG rule evaluation](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview) and [ASG documentation](https://learn.microsoft.com/en-us/azure/virtual-network/application-security-groups).
 
-### Task 4 — Configure and test DNS
+### Task 4: Configure and test DNS
 
 #### Public DNS: implementation and observed result
 
@@ -174,10 +165,7 @@ Address: 10.1.1.4
 ```
 
 
-> **Original lab evidence:** Default resolver failure followed by successful authoritative DNS query. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
-*Evidence 4 — The default resolver, lodSense.localdomain, returned a non-existent-domain response. The explicit query to the Azure authoritative server returned the configured A record.*
+*Evidence 4: The default resolver, lodSense.localdomain, returned a non-existent-domain response. The explicit query to the Azure authoritative server returned the configured A record.*
 
 Creating an Azure DNS zone does not automatically register a domain or change its public delegation. The result confirms that the Azure server answered for the lab record; it does not establish that public DNS resolvers would discover the zone. Domain ownership and registrar delegation were not verified.
 
@@ -196,7 +184,7 @@ The remaining lab instructions called for a private zone, a VNet link and a manu
 
 The portal workflow was **Private DNS zones → Create**, followed by **Virtual network links** and **Recordsets**. The VNet link makes the zone available through Azure-provided DNS for the linked network. A record alone does not create a VM or establish a route to it.
 
-The exact final private-zone name, link state and a private DNS query were not captured. This subsection records the prescribed configuration rather than claiming a verified private-name-resolution result. Microsoft describes the link's purpose in [Private DNS virtual network links](https://learn.microsoft.com/en-us/azure/dns/private-dns-virtual-network-links).
+The final private-zone name, link state, and DNS query result were not captured. These are the repeat-run instructions for that part of the lab. Microsoft describes the link's purpose in [Private DNS virtual network links](https://learn.microsoft.com/en-us/azure/dns/private-dns-virtual-network-links).
 
 ### Troubleshooting and lessons learned
 
@@ -257,7 +245,7 @@ It proved that the explicitly queried Azure authoritative server returned the co
 
 <a id="lab-6"></a>
 
-## Lab 6 — Intersite Connectivity
+## Lab 6: Intersite Connectivity
 
 **Skillable Lab 6 · Microsoft AZ-104 Lab 05: Implement Intersite Connectivity**
 
@@ -267,7 +255,7 @@ A company can separate its central IT services and manufacturing systems into di
 
 In this phase, I deployed two Windows virtual machines in separate Azure virtual networks, recorded an unsuccessful connectivity test, configured VNet peering, and verified a successful TCP connection after enabling the required Windows Firewall rules. I also prepared a perimeter subnet and route table for a future network virtual appliance.
 
-This exercise used a **separate Azure lab environment** from the virtual networking phase. The VNet names were reused, but the resource group, IP addresses, and subnet names changed. The three phases belong to one portfolio project because they develop complementary networking skills; they are not one continuously running deployment.
+This exercise used a **separate Azure lab environment** from the virtual networking phase. The VNet names were reused, but the resource group, IP addresses, and subnet names changed. The earlier networks were not reused for this exercise.
 
 ### Environment and addressing
 
@@ -285,7 +273,7 @@ This exercise used a **separate Azure lab environment** from the virtual network
 
 The two VNets use non-overlapping address spaces, a [requirement for VNet peering](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-manage-peering). I followed this lab's addressing plan instead of reusing the `10.20.0.0/16` and `10.30.0.0/16` networks from the preceding exercise.
 
-### Task 1 — Create a core services virtual machine and virtual network
+### Task 1: Create a core services virtual machine and virtual network
 
 I started with **Virtual machines → Create → Virtual machine** and selected `az104-rg5` as the resource group. During VM creation, I created `CoreServicesVnet` and its `Core` subnet from the Networking tab. This workflow provisions a VM and its supporting network together.
 
@@ -302,7 +290,7 @@ The VNet supplies the overall address space; the subnet allocates a portion of i
 
 The lab specified **Public inbound ports: None** during VM creation. The later test used the VM's private address, so it did not require opening RDP to the internet. This setting alone should not be interpreted as evidence that a public IP resource was absent.
 
-### Task 2 — Create a virtual machine in a different virtual network
+### Task 2: Create a virtual machine in a different virtual network
 
 I created `ManufacturingVM` in the same resource group, selecting a new network rather than the existing Core Services network:
 
@@ -311,7 +299,7 @@ I created `ManufacturingVM` in the same resource group, selecting a new network 
 
 Both VMs had to finish deploying and be running before I tested connectivity. Placing resources in one resource group organizes their management; it does not establish a private network connection between separate VNets. That connection was the next part of the exercise.
 
-### Task 3 — Use Network Watcher to test the connection between virtual machines
+### Task 3: Use Network Watcher to test the connection between virtual machines
 
 I opened **Network Watcher → Network diagnostic tools → Connection troubleshoot** and tested TCP port `3389` from `CoreServicesVM` to `ManufacturingVM`. This established a baseline before creating the peering.
 
@@ -334,14 +322,11 @@ The diagnostic output contained several separate findings:
 | Destination port check | **Reachable** | This individual check did not override the overall failed connectivity result. |
 
 
-> **Original lab evidence:** Network Watcher baseline showing unreachable connectivity, an outbound NSG denial, and next-hop type None. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
-*Screenshot 1 — Baseline from CoreServicesVM to ManufacturingVM before peering. Read the individual diagnostic rows alongside the overall connectivity result.*
+*Screenshot 1: Baseline from CoreServicesVM to ManufacturingVM before peering. Read the individual diagnostic rows alongside the overall connectivity result.*
 
 This was a useful troubleshooting lesson: a green status on one row does not mean the complete network path works. In particular, **Next hop: Success** described the diagnostic operation; the returned next-hop type was still `None`. The screenshot also reported an NSG issue, so I did not attribute every failed check to a single cause. Microsoft's [Connection troubleshoot overview](https://learn.microsoft.com/en-us/azure/network-watcher/connection-troubleshoot-overview) explains the tool's combined connectivity, routing, and security diagnostics.
 
-### Task 4 — Configure virtual network peerings between virtual networks
+### Task 4: Configure virtual network peerings between virtual networks
 
 I opened **CoreServicesVnet → Settings → Peerings → Add** and configured the two peering links:
 
@@ -353,16 +338,13 @@ I opened **CoreServicesVnet → Settings → Peerings → Add** and configured t
 The lab enabled access to the remote virtual network and receipt of forwarded traffic in both directions. The local and remote link names identify the two sides of the relationship; they do not represent two separate application connections.
 
 
-> **Original lab evidence:** Core Services peering showing Fully Synchronized and Connected. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
-*Screenshot 2 — The retained Core Services peering view reports **Fully Synchronized** and **Connected**.*
+*Screenshot 2: The retained Core Services peering view reports **Fully Synchronized** and **Connected**.*
 
 Peering creates private connectivity between the VNets over Microsoft's network while preserving their separate address spaces and resource boundaries. It does not merge their subnets or remove NSG and guest firewall controls. For the application to work, both the network path and the endpoint's access rules must allow the connection.
 
 The forwarded-traffic option deserves separate attention. Allowing forwarded traffic permits that class of traffic across a peering, but it does not deploy a router, configure an appliance, or automatically create transit connectivity through a third VNet. Those require additional design and configuration, as the [peering configuration guidance](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-manage-peering) explains.
 
-### Task 5 — Use Azure PowerShell to test the connection between virtual machines
+### Task 5: Use Azure PowerShell to test the connection between virtual machines
 
 The next test used **VM Run command → RunPowerShellScript**, which [executes PowerShell inside the selected VM](https://learn.microsoft.com/en-us/azure/virtual-machines/windows/run-command). I first recorded CoreServicesVM's private IP, `10.0.0.4`, and enabled its Windows Firewall rules for Remote Desktop:
 
@@ -388,16 +370,13 @@ TcpTestSucceeded : True
 ```
 
 
-> **Original lab evidence:** PowerShell TCP test from ManufacturingVM to CoreServicesVM succeeding on port 3389. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
-*Screenshot 3 — ManufacturingVM successfully established TCP connectivity to CoreServicesVM's private IP on port 3389.*
+*Screenshot 3: ManufacturingVM successfully established TCP connectivity to CoreServicesVM's private IP on port 3389.*
 
 This result confirms an operational service-port connection after the peering and guest firewall changes. The [`Test-NetConnection` port test](https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps) does not establish an interactive RDP login or prove that every port is accessible.
 
-The direction also matters: the Network Watcher baseline tested **Core → Manufacturing**, while the successful PowerShell test ran **Manufacturing → Core**. These are useful observations from before and after configuration, but they are not the same directional test repeated unchanged. A stricter validation plan would repeat the original test and check each required direction separately.
+The direction also matters: the Network Watcher baseline tested **Core → Manufacturing**, while the successful PowerShell test ran **Manufacturing → Core**. These are useful observations from before and after configuration, but they are not the same directional test repeated unchanged. On a repeat run, I would rerun the original test and check both required directions.
 
-### Task 6 — Create a custom route
+### Task 6: Create a custom route
 
 Peering supplied connectivity; the final task introduced explicit control over the route taken by selected traffic. I added the `perimeter` subnet to CoreServicesVnet and associated `rt-CoreServices` with it.
 
@@ -410,15 +389,12 @@ The lab's custom route configuration was:
 | Destination prefix | `10.0.0.0/16` |
 | Next-hop type | Virtual appliance |
 | Next-hop address | `10.0.1.7` |
-| Associated subnet | `perimeter` — `10.0.1.0/24` |
+| Associated subnet | `perimeter`: `10.0.1.0/24` |
 
 The configuration sequence was **CoreServicesVnet → Subnets**, followed by **Route tables → rt-CoreServices → Routes**, and finally **Subnets → Associate** on the route table. Creating a route table alone is insufficient: its subnet association determines which workloads use its routes.
 
 
-> **Original lab evidence:** Route table association listing perimeter subnet 10.0.1.0/24 in CoreServicesVnet. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
-*Screenshot 4 — The retained association page lists `perimeter`, `10.0.1.0/24`, and `CoreServicesVnet`.*
+*Screenshot 4: The retained association page lists `perimeter`, `10.0.1.0/24`, and `CoreServicesVnet`.*
 
 The intended instruction is: traffic originating from the associated perimeter subnet and matching `10.0.0.0/16` should use `10.0.1.7` as the virtual-appliance next hop, subject to normal route selection. Associating this table with `perimeter` does not place it on every traffic path between the two VNets.
 
@@ -482,9 +458,9 @@ The implementation follows the Microsoft AZ-104 **Implement Intersite Connectivi
 
 <a id="lab-7"></a>
 
-## Lab 7 — Network Traffic Management
+## Lab 7: Network Traffic Management
 
-**Skillable Lab 7 · Microsoft AZ-104 Lab 06 — Implement Network Traffic Management**
+**Skillable Lab 7 · Microsoft AZ-104 Lab 06: Implement Network Traffic Management**
 
 ### Project outcome
 
@@ -492,7 +468,7 @@ I deployed the supplied infrastructure template, configured a public Azure Load 
 
 The Load Balancer had two registered, running backend VMs, and its public endpoint returned the page from VM0. Repeated browser tests did not produce a response from VM1. I recorded that as an incomplete verification rather than assuming that pool membership proved successful traffic distribution.
 
-This phase demonstrates how a cloud administrator publishes services, separates different types of web requests, and checks whether the configured paths actually work.
+I used the two services to compare TCP load balancing with HTTP path routing, then checked which backend answered each request.
 
 ### Scenario and environment
 
@@ -509,16 +485,16 @@ These were separate public endpoints in the same lab VNet. Application Gateway w
 |---|---|---|
 | Resource group | `az104-rg6` | Container for this lab deployment |
 | Virtual network | `az104-06-vnet1` | Network containing the backend VMs and gateway subnet |
-| VM0 | `az104-06-vm0` — `10.60.0.4` | Load Balancer backend |
-| VM1 | `az104-06-vm1` — `10.60.1.4` | Load Balancer backend and image endpoint |
-| VM2 | `az104-06-vm2` — `10.60.2.4` | Video endpoint |
+| VM0 | `az104-06-vm0`: `10.60.0.4` | Load Balancer backend |
+| VM1 | `az104-06-vm1`: `10.60.1.4` | Load Balancer backend and image endpoint |
+| VM2 | `az104-06-vm2`: `10.60.2.4` | Video endpoint |
 | Load Balancer | `az104-lb` | Public TCP entry point |
 | Application Gateway | `az104-appgw` | Public HTTP entry point with path routing |
-| Gateway subnet | `subnet-appgw` — `10.60.3.224/27` | Dedicated subnet for the gateway |
+| Gateway subnet | `subnet-appgw`: `10.60.3.224/27` | Dedicated subnet for the gateway |
 
-This was a separate environment from the previous networking and peering labs. Their resource groups and address spaces were not reused. The provided instructions contained differing region examples, so this write-up does not infer a deployed region, VM size, or operating-system image from those examples.
+This was a separate environment from the previous networking and peering labs. Their resource groups and address spaces were not reused. The instructions contained different region examples. My retained record does not confirm the deployed region, VM size, or OS image.
 
-### Task 1 — Provision the infrastructure with an ARM template
+### Task 1: Provision the infrastructure with an ARM template
 
 I used the lab-provided files, `az104-06-vms-template.json` and `az104-06-vms-parameters.json`, through **Deploy a custom template**. The template established the foundation: a VNet with three subnets, an NSG, and three VMs. Each VM occupied its own subnet.
 
@@ -526,9 +502,9 @@ The workflow was to load the template, load its corresponding parameters, select
 
 The expected `AllFiles` location initially appeared empty. I located the supplied files and continued with the template deployment.
 
-**Why this task mattered:** the template provided a repeatable starting configuration and kept the exercise focused on traffic management. The template was provided by the training lab. The original JSON files were not supplied with the screenshot evidence used for this write-up.
+The supplied template gave me the starting network and servers for the traffic-management tasks. The original JSON files are not included here.
 
-### Task 2 — Configure the public Azure Load Balancer
+### Task 2: Configure the public Azure Load Balancer
 
 #### Frontend, backend pool, rule, and probe
 
@@ -551,10 +527,7 @@ The frontend IP identifies the service's destination. For a public Load Balancer
 
 The TCP probe and the VM power state answer different questions. A VM marked **Running** may still have an unavailable web service. A successful TCP probe checks the listener on the configured port; it does not verify that every application page returns the correct content. See [Load Balancer health probes](https://learn.microsoft.com/en-us/azure/load-balancer/load-balancer-custom-probe-overview).
 
-#### Evidence — backend membership
-
-
-> **Original lab evidence:** Load Balancer backend pool showing VM1 and VM0 with their private IP addresses and Running state. The corresponding screenshot has not yet been added to this GitHub repository.
+#### Evidence: backend membership
 
 
 *The `az104-be` pool contains VM1 at `10.60.1.4` and VM0 at `10.60.0.4`. Both are shown running. This screenshot establishes pool membership and VM state, not probe health or distribution to both servers.*
@@ -581,7 +554,7 @@ Azure Load Balancer's default distribution uses a hash of connection properties,
 
 **Verified:** the public HTTP endpoint reached VM0, and both VMs were registered in the pool. **Unverified:** traffic distribution to VM1 and the reason it was not observed. A later investigation would check VM1's probe status, service listener, and applicable security rules before changing the Load Balancer configuration.
 
-### Task 3 — Configure Azure Application Gateway
+### Task 3: Configure Azure Application Gateway
 
 #### Gateway foundation
 
@@ -597,9 +570,9 @@ I configured a default pool containing VM1 and VM2, plus one dedicated pool for 
 
 | Pool | Backend members | Routing use |
 |---|---|---|
-| `az104-appgwbe` | VM1 — `10.60.1.4`; VM2 — `10.60.2.4` | Default backend |
-| `az104-imagebe` | VM1 — `10.60.1.4` | Requests matching `/image/*` |
-| `az104-videobe` | VM2 — `10.60.2.4` | Requests matching `/video/*` |
+| `az104-appgwbe` | VM1: `10.60.1.4`; VM2: `10.60.2.4` | Default backend |
+| `az104-imagebe` | VM1: `10.60.1.4` | Requests matching `/image/*` |
+| `az104-videobe` | VM2: `10.60.2.4` | Requests matching `/video/*` |
 
 Under the routing rule's **Backend targets** section, I added the two path targets using the shared `az104-http` settings:
 
@@ -612,19 +585,16 @@ The gateway selected a pool from the URL path. It did not inspect an image file 
 
 For example, a page can request a logo and a video separately. These are HTTP requests, not automatically separate user sessions. Path routing also differs from session affinity, which concerns keeping a user's requests on a selected backend. Affinity was not tested here. See [how Application Gateway handles requests](https://learn.microsoft.com/en-us/azure/application-gateway/how-application-gateway-works).
 
-#### Evidence — backend health
+#### Evidence: backend health
 
 During provisioning, the gateway showed Updating, a Stopped warning, and an empty backend health view. I checked the resource group's deployment status and waited while deployment was still active. After deployment completed, the health view populated successfully.
-
-
-> **Original lab evidence:** Application Gateway backend health showing four healthy HTTP backend entries with status code 200. The corresponding screenshot has not yet been added to this GitHub repository.
 
 
 *All four entries are Healthy on HTTP port 80, and each reports a received 200 status code.*
 
 There were **two distinct servers**, not four. VM1 appeared in the default and image pools; VM2 appeared in the default and video pools. The screenshot demonstrated healthy probe responses for those backend entries at the time of capture. It did not measure website performance or prove every application function. Microsoft describes the report's scope in [Application Gateway backend health](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-backend-health).
 
-#### Evidence — image and video routing
+#### Evidence: image and video routing
 
 I used the Application Gateway frontend address for these tests, not the Load Balancer address. Opening only the root URL would test the default backend and would not establish that either path rule worked.
 
@@ -634,13 +604,7 @@ http://<application-gateway-public-ip>/video/
 ```
 
 
-> **Original lab evidence:** Browser displaying the image URL path and Image from az104-06-vm1. The corresponding screenshot has not yet been added to this GitHub repository.
-
-
 *The `/image/` request returned `Image from: az104-06-vm1`.*
-
-
-> **Original lab evidence:** Browser displaying the video URL path and Video from az104-06-vm2. The corresponding screenshot has not yet been added to this GitHub repository.
 
 
 *The `/video/` request returned `Video from: az104-06-vm2`.*
@@ -656,7 +620,7 @@ These checks combined the requested path and the responding server in the same e
 | Gateway health initially showed no entries during provisioning | Checked the active deployment and waited; four healthy entries subsequently appeared | Establish provisioning state before diagnosing a missing health result. |
 | Initial gateway test used only the root address | Retested `/image/` and `/video/`; each returned the intended VM | A default backend response does not validate a path-specific rule. |
 
-The session did not diagnose the underlying cause of the transient gateway Stopped warning. It also did not establish why the Load Balancer tests continued returning VM0. Those gaps remain explicit rather than being filled with a presumed cause.
+The session did not diagnose the underlying cause of the transient gateway Stopped warning. It also did not establish why the Load Balancer tests continued returning VM0. Both causes remain unresolved in my lab notes.
 
 ### Validation and boundaries
 
@@ -697,8 +661,8 @@ A healthy backend report is useful, but the direct test is a request to the exac
 
 ### Sources
 
-- Implementation values: the supplied Skillable adaptation of **Microsoft AZ-104 Lab 06 — Implement Network Traffic Management**.
-- Results: the four screenshots embedded above and the additional VM0 browser response reviewed during the session.
+- Implementation values: the supplied Skillable adaptation of **Microsoft AZ-104 Lab 06: Implement Network Traffic Management**.
+- Results: the four original screenshots described above and the additional VM0 browser response from the session.
 - [Azure Load Balancer distribution modes](https://learn.microsoft.com/en-us/azure/load-balancer/distribution-mode-concepts).
 - [Application Gateway backend health](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-backend-health).
 - [Application Gateway request routing rules](https://learn.microsoft.com/en-us/azure/application-gateway/configuration-request-routing-rules).
